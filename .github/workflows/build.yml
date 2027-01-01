@@ -9,15 +9,39 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Unzip mod and build
+      - name: Find the mod source
         run: |
-          ZIP=$(ls -v ww2nuke*.zip | tail -n 1)
-          echo "Building $ZIP"
-          unzip -q "$ZIP" -d mod
+          # If a mod zip was uploaded, use the highest version of it
+          ZIP=$(find . -name '*.zip' -not -path './.git/*' | sort -V | tail -n 1)
+          ROOT=.
+          if [ -n "$ZIP" ]; then
+            echo "Using zip: $ZIP"
+            unzip -oq "$ZIP" -d unzipped
+            ROOT=unzipped
+          fi
+          MAIN=$(find "$ROOT" -name WW2Nuke.java -not -path './.git/*' | head -n 1)
+          case "$MAIN" in
+            */java/com/example/ww2nuke/WW2Nuke.java) ;;
+            *)
+              echo "ERROR: could not find java/com/example/ww2nuke/WW2Nuke.java"
+              echo "These are the files in your repository:"
+              find . -type f -not -path './.git/*' | head -n 60
+              exit 1 ;;
+          esac
+          SRC=${MAIN%/java/com/example/ww2nuke/WW2Nuke.java}
+          if [ ! -f "$SRC/resources/META-INF/mods.toml" ]; then
+            echo "ERROR: the resources folder is missing next to $SRC/java"
+            exit 1
+          fi
+          echo "Found source in: $SRC"
+          mkdir -p "$RUNNER_TEMP/modsrc"
+          cp -r "$SRC" "$RUNNER_TEMP/modsrc/main"
+      - name: Get Forge and build
+        run: |
           curl -fLo mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-mdk.zip
           unzip -q mdk.zip -d mdk
           rm -rf mdk/src
-          cp -r mod/src mdk/
+          cp -r "$RUNNER_TEMP/modsrc" mdk/src
           cd mdk
           chmod +x gradlew
           ./gradlew build --no-daemon
