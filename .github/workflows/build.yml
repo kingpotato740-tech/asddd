@@ -1,0 +1,27 @@
+name: Build mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Unzip mod and build
+        run: |
+          ZIP=$(ls -v ww2nuke*.zip | tail -n 1)
+          echo "Building $ZIP"
+          unzip -q "$ZIP" -d mod
+          curl -fLo mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.19.2-43.4.0/forge-1.19.2-43.4.0-mdk.zip
+          unzip -q mdk.zip -d mdk
+          rm -rf mdk/src
+          cp -r mod/src mdk/
+          cd mdk
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ww2nuke-jar
+          path: mdk/build/libs/*.jar
